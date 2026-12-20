@@ -1,0 +1,94 @@
+# Base values for memory-chart (do not change across environments or over time)
+replicaCount: 1
+image:
+  registry: ghcr.io/bouc-io
+  repository: application/memory/memory-mirror-ui
+  tag: "1.0.1942103836"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+serviceAccount:
+  create: false
+  automount: true
+  annotations: {}
+  name: ""
+podAnnotations: {}
+podLabels: {}
+# Hardening. The image runs as its unprivileged "node" user (uid 1000) and only reads
+# its files; the writable paths are the emptyDirs below.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+# PodDisruptionBudget over the Deployment pods (selectorLabels). maxUnavailable: 1 lets a
+# drain evict a single-replica pod and keeps one pod up when there are two or more.
+pdb:
+  create: true
+  minAvailable: ""
+  maxUnavailable: 1
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+# Measured about 25Mi typical, 48Mi peak. Request = typical use, limit = headroom; no CPU limit.
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+# serve answers / with index.html as soon as it listens. Liveness only checks the
+# process; there is nothing for readiness to wait on either.
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+  periodSeconds: 20
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 80
+# /tmp for anything that needs scratch space, and dist/runtime, where the
+# entrypoint writes env.js (the runtime config index.html loads).
+volumes:
+  - name: tmp
+    emptyDir: {}
+  - name: runtime
+    emptyDir: {}
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+  - name: runtime
+    mountPath: /app/dist/runtime
+nodeSelector: {}
+tolerations: []
+affinity: {}
